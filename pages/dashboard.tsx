@@ -3,7 +3,7 @@ import type { NextPage } from 'next'
 import Head from 'next/head'
 import Link from 'next/link'
 import { Navbar } from '../components/organisms'
-import { USDCConverter, FileUpload, DeliverableViewer, DashboardSidebar, EscrowMilestoneTracker } from '../components/molecules'
+import { USDCConverter, FileUpload, DeliverableViewer, DashboardSidebar, EscrowMilestoneTracker, MilestoneProgress } from '../components/molecules'
 import type { UploadedFile, DeliverableFile, TrackerMilestone } from '../components/molecules'
 import { useUSDCPrice, formatUSD, convertToUSD } from '../hooks/useUSDCPrice'
 import type { MilestoneStatus } from '../shared/contracts-gen/escrow'
@@ -317,6 +317,11 @@ const Dashboard: NextPage = () => {
                 />
               </div>
             )}
+
+            {/* Milestone Progress — compact, read-only timeline of locked vs released tranches */}
+            <div className="mb-8 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-xl p-6">
+              <MilestoneProgress milestones={milestones} />
+            </div>
 
             {/* Escrow Milestone Tracker — optimistic UI demo */}
             <div className="mb-8 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-xl p-6">
