@@ -32,6 +32,21 @@ const nextConfig = {
       },
     ],
   },
+  async headers() {
+    return [
+      {
+        // The service worker file itself must always be revalidated — a
+        // long-lived cache here would stop clients from ever picking up a
+        // new one, since the browser only checks for updates when it
+        // re-fetches this exact file.
+        source: '/sw.js',
+        headers: [
+          { key: 'Cache-Control', value: 'no-cache' },
+          { key: 'Service-Worker-Allowed', value: '/' },
+        ],
+      },
+    ]
+  },
 };
 
 setupDevPlatform();

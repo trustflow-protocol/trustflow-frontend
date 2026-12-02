@@ -25,6 +25,7 @@ TrustFlow Frontend is the Next.js web application that gives users a seamless in
 - 🌗 **Dark / Light Mode**: System-aware theme toggling via the `useTheme` hook.
 - 🔔 **Toast Notifications**: Non-blocking feedback for all transaction states.
 - 📱 **Responsive Design**: Mobile-first layout across all breakpoints.
+- 📶 **Offline-First PWA**: Installable dashboard with a durable, offline-aware transaction queue — see [docs/OFFLINE_PWA.md](docs/OFFLINE_PWA.md).
 
 ---
 
