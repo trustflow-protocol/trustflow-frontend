@@ -19,6 +19,7 @@ import type { WalletSyncMessage, WalletSyncState } from '../types/wallet-sync'
 class MockBroadcastChannel {
   name: string
   onmessage: ((event: MessageEvent) => void) | null = null
+  private closed = false
   private static instances: MockBroadcastChannel[] = []
 
   constructor(name: string) {
@@ -27,6 +28,15 @@ class MockBroadcastChannel {
   }
 
   postMessage(data: unknown) {
+    // The real BroadcastChannel throws InvalidStateError if called after
+    // close(); matching that here (rather than silently no-op-ing) catches
+    // a leaked channel reference — e.g. WalletSyncManager.destroy() not
+    // actually dropping its reference — as a loud test failure instead of
+    // a missed broadcast nobody notices until it's a real cross-tab bug.
+    if (this.closed) {
+      throw new Error('MockBroadcastChannel: postMessage called after close()')
+    }
+
     // Deliver to all other instances with the same channel name
     MockBroadcastChannel.instances.forEach((inst) => {
       if (inst !== this && inst.name === this.name && inst.onmessage) {
@@ -36,6 +46,7 @@ class MockBroadcastChannel {
   }
 
   close() {
+    this.closed = true
     MockBroadcastChannel.instances = MockBroadcastChannel.instances.filter(
       (i) => i !== this
     )
@@ -334,6 +345,18 @@ describe('WalletSyncManager.destroy', () => {
     expect(disconnectCallCount).toBe(0)
 
     sender.destroy()
+  })
+
+  it('drops its channel reference so later broadcasts never touch the closed channel', () => {
+    // MockBroadcastChannel now throws if postMessage() is called after
+    // close() (matching the real BroadcastChannel), so this would fail
+    // loudly if destroy() left a dangling reference instead of nulling it.
+    const mgr = new WalletSyncManager()
+    mgr.initialize()
+    mgr.destroy()
+
+    expect(() => mgr.broadcastState(makeState(), true)).not.toThrow()
+    expect(() => mgr.broadcastDisconnect()).not.toThrow()
   })
 })
 
