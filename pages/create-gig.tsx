@@ -6,7 +6,7 @@ import { Navbar } from '../components/organisms'
 import { MarkdownEditor } from '../components/molecules'
 import { MarkdownRenderer } from '../components/atoms'
 import { useGlobalToast } from './_app'
-import { useWallet } from '../hooks'
+import { useWallet, useTransactionQueue } from '../hooks'
 import { createGigEscrow, isValidStellarAddress } from '../shared/escrow-contract'
 
 interface Milestone {
@@ -46,6 +46,7 @@ const CreateGig: NextPage = () => {
   const toast = useGlobalToast()
   const router = useRouter()
   const { account, signTransaction } = useWallet()
+  const { enqueue } = useTransactionQueue()
 
   const addMilestone = () => {
     setFormData({
@@ -122,23 +123,40 @@ const CreateGig: NextPage = () => {
       return
     }
 
+    const escrowInput = {
+      depositor: account.address,
+      beneficiary: formData.beneficiaryAddress.trim(),
+      milestones: formData.milestones.map((m) => ({
+        label: m.title,
+        amount: m.amount,
+      })),
+    }
+
     setIsSubmitting(true)
     try {
-      const { escrowId } = await createGigEscrow(
-        {
-          depositor: account.address,
-          beneficiary: formData.beneficiaryAddress.trim(),
-          milestones: formData.milestones.map((m) => ({
-            label: m.title,
-            amount: m.amount,
-          })),
-        },
-        signTransaction
-      )
+      if (!navigator.onLine) {
+        // Queue it durably instead of attempting (and failing) the network
+        // call — GigEscrowQueueHandler in _app.tsx replays it once the app
+        // reconnects, rebuilding the transaction from scratch against the
+        // account's current sequence number and re-signing it.
+        await enqueue('create_gig_escrow', escrowInput)
+        toast.info("You're offline — this gig will be created automatically once you reconnect.")
+        router.push('/dashboard')
+        return
+      }
 
+      const { escrowId } = await createGigEscrow(escrowInput, signTransaction)
       toast.success(`Gig created and escrow #${escrowId} funded successfully!`)
       router.push('/dashboard')
     } catch (err) {
+      if (!navigator.onLine) {
+        // Connection dropped mid-request — queue it rather than surfacing
+        // a hard failure the user can't do anything about right now.
+        await enqueue('create_gig_escrow', escrowInput)
+        toast.info('Connection lost — this gig will be created automatically once you reconnect.')
+        router.push('/dashboard')
+        return
+      }
       const message = err instanceof Error ? err.message : 'Failed to create gig escrow'
       toast.error(message)
     } finally {

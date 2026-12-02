@@ -1,21 +1,27 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import type { NextPage } from 'next'
 import Head from 'next/head'
 import Link from 'next/link'
 import { Navbar } from '../components/organisms'
-import { USDCConverter, FileUpload, DeliverableViewer, DashboardSidebar, EscrowMilestoneTracker, MilestoneProgress } from '../components/molecules'
+import {
+  USDCConverter,
+  FileUpload,
+  DeliverableViewer,
+  DashboardSidebar,
+  EscrowMilestoneTracker,
+  MilestoneProgress,
+  OfflineQueuePanel,
+} from '../components/molecules'
 import type { UploadedFile, DeliverableFile, TrackerMilestone } from '../components/molecules'
 import { useUSDCPrice, formatUSD, convertToUSD } from '../hooks/useUSDCPrice'
+import { useTransactionQueue, useQueueHandler } from '../hooks'
 import type { MilestoneStatus } from '../shared/contracts-gen/escrow'
 import type { RollbackEvent } from '../shared/optimistic/types'
-import {
-  applyOptimisticUpdate,
-  confirmUpdate,
-  rollbackUpdate,
-  getOptimisticState,
-  getEffectiveStatus,
-} from '../shared/optimistic/escrow-state'
+import { onRollback, getOptimisticState, getEffectiveStatus } from '../shared/optimistic/escrow-state'
 import type { MilestoneKey } from '../shared/optimistic/types'
+import { beginMilestoneAction, settleMilestoneAction } from '../shared/milestone-actions'
+import type { MilestoneActionPayload } from '../shared/milestone-actions'
+import type { QueuedAction } from '../shared/transaction-queue/types'
 
 interface NavItem {
   label: string
@@ -79,9 +85,33 @@ const Dashboard: NextPage = () => {
   const { price: usdcPrice, status: priceStatus } = useUSDCPrice()
   const [lastRollback, setLastRollback] = useState<RollbackEvent | null>(null)
   const [milestones] = useState<TrackerMilestone[]>(INITIAL_MILESTONES)
+  const { actions: queuedActions, isOnline, enqueue, retry, remove } = useTransactionQueue()
 
   const escrowUSD =
     usdcPrice !== null ? formatUSD(convertToUSD(ESCROW_USDC, usdcPrice)) : null
+
+  // Reflect rollbacks from ANY source — the direct online path below, or a
+  // queued action replayed later (possibly after this page was remounted)
+  // — rather than only ones this component itself triggered.
+  useEffect(() => onRollback(setLastRollback), [])
+
+  // Replays a queued milestone action exactly the way it would have
+  // settled online, so dashboard.tsx has one settlement path regardless of
+  // whether the action ran immediately or was queued while offline.
+  useQueueHandler('milestone_action', settleMilestoneAction)
+
+  function describeQueuedAction(action: QueuedAction): string {
+    if (action.kind === 'milestone_action') {
+      const payload = action.payload as MilestoneActionPayload
+      const ms = milestones.find((m) => m.index === payload.milestoneIndex)
+      const label = ms?.label ?? `milestone ${payload.milestoneIndex + 1}`
+      return `${payload.toStatus} — ${label}`
+    }
+    if (action.kind === 'create_gig_escrow') {
+      return 'Create gig escrow'
+    }
+    return action.kind.replace(/_/g, ' ')
+  }
 
   function handleUploadComplete(entry: UploadedFile) {
     // TODO: persist the CID on-chain via the TrustFlow milestone release contract
@@ -112,72 +142,67 @@ const Dashboard: NextPage = () => {
   )
 
   /**
-   * Simulate an optimistic escrow action. Applies the optimistic update
-   * immediately, then after a short delay simulates the on-chain confirmation
-   * (or a random rollback for demo purposes).
+   * Applies the optimistic update immediately, then either settles it right
+   * away (online) or durably queues it to settle once the app reconnects
+   * (offline) — see shared/milestone-actions.ts and shared/transaction-queue.
    */
-  const simulateAction = useCallback(
+  const performAction = useCallback(
     (milestoneIndex: number, currentStatus: MilestoneStatus, nextStatus: MilestoneStatus) => {
-      const key: MilestoneKey = { gigId: DEMO_GIG_ID, milestoneIndex }
+      const payload: MilestoneActionPayload = {
+        gigId: DEMO_GIG_ID,
+        milestoneIndex,
+        fromStatus: currentStatus,
+        toStatus: nextStatus,
+      }
 
       try {
-        applyOptimisticUpdate(key, currentStatus, nextStatus)
+        beginMilestoneAction(payload)
       } catch (err) {
         console.error('Invalid transition:', err)
         return
       }
 
-      // Simulate a 2-second on-chain confirmation (20% chance of failure for demo)
-      setTimeout(() => {
-        const shouldFail = Math.random() < 0.2
-        if (shouldFail) {
-          const reason = 'Simulated ledger failure: transaction rejected by network'
-          rollbackUpdate(key, reason)
-          setLastRollback({
-            key,
-            previousStatus: currentStatus,
-            attemptedStatus: nextStatus,
-            reason,
-            rolledBackAt: Date.now(),
-          })
-        } else {
-          confirmUpdate(key)
-        }
-      }, 2000)
+      if (navigator.onLine) {
+        // Rollback (if any) is already handled by the onRollback
+        // subscription above; nothing further to do with the rejection here.
+        void settleMilestoneAction(payload).catch(() => {})
+      } else {
+        void enqueue('milestone_action', payload)
+      }
     },
-    [],
+    [enqueue],
   )
 
   const handleFund = useCallback(
     (milestoneIndex: number) => {
       const ms = milestones.find((m) => m.index === milestoneIndex)
-      if (ms) simulateAction(milestoneIndex, ms.status, 'Funded')
+      if (ms) performAction(milestoneIndex, ms.status, 'Funded')
     },
-    [milestones, simulateAction],
+    [milestones, performAction],
   )
 
   const handleRelease = useCallback(
     (milestoneIndex: number) => {
       const ms = milestones.find((m) => m.index === milestoneIndex)
-      if (ms) simulateAction(milestoneIndex, ms.status, 'Released')
+      if (ms) performAction(milestoneIndex, ms.status, 'Released')
     },
-    [milestones, simulateAction],
+    [milestones, performAction],
   )
 
   const handleDispute = useCallback(
     (milestoneIndex: number) => {
       const ms = milestones.find((m) => m.index === milestoneIndex)
-      if (ms) simulateAction(milestoneIndex, ms.status, 'Disputed')
+      if (ms) performAction(milestoneIndex, ms.status, 'Disputed')
     },
-    [milestones, simulateAction],
+    [milestones, performAction],
   )
 
   const handleRefund = useCallback(
     (milestoneIndex: number) => {
       const ms = milestones.find((m) => m.index === milestoneIndex)
-      if (ms) simulateAction(milestoneIndex, ms.status, 'Refunded')
+      if (ms) performAction(milestoneIndex, ms.status, 'Refunded')
     },
-    [milestones, simulateAction],
+    [milestones, performAction],
   )
 
   return (
@@ -214,6 +239,17 @@ const Dashboard: NextPage = () => {
             <div className="mb-8">
               <h1 className="text-3xl font-bold text-gray-900 dark:text-white mb-2">My Gigs</h1>
               <p className="text-gray-600 dark:text-gray-400">View and manage your active and completed gigs</p>
+            </div>
+
+            {/* Offline transaction queue — connectivity + any actions awaiting sync */}
+            <div className="mb-8">
+              <OfflineQueuePanel
+                isOnline={isOnline}
+                actions={queuedActions}
+                onRetry={retry}
+                onDiscard={remove}
+                describeAction={describeQueuedAction}
+              />
             </div>
 
             {/* Stats cards */}

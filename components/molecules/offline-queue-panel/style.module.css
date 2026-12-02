@@ -1,0 +1,198 @@
+.wrapper {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* ── Header / connectivity pill ─────────────────────────────── */
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+
+.pill.online {
+  color: rgb(22 101 52);
+  background: rgb(220 252 231);
+  border: 1px solid rgb(187 247 208);
+}
+.pill.online .dot {
+  background: rgb(34 197 94);
+}
+
+:global(.dark) .pill.online {
+  color: rgb(187 247 208);
+  background: rgb(20 83 45 / 0.4);
+  border-color: rgb(22 101 52);
+}
+
+.pill.offline {
+  color: rgb(146 64 14);
+  background: rgb(254 243 199);
+  border: 1px solid rgb(253 230 138);
+}
+.pill.offline .dot {
+  background: rgb(245 158 11);
+}
+
+:global(.dark) .pill.offline {
+  color: rgb(253 230 138);
+  background: rgb(120 53 15 / 0.4);
+  border-color: rgb(146 64 14);
+}
+
+.count {
+  font-size: 0.75rem;
+  color: rgb(107 114 128);
+  font-variant-numeric: tabular-nums;
+}
+
+:global(.dark) .count {
+  color: rgb(156 163 175);
+}
+
+/* ── Queue list ─────────────────────────────────────────────── */
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.item {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: rgb(249 250 251);
+  border: 1px solid rgb(229 231 235);
+}
+
+:global(.dark) .item {
+  background: rgb(17 24 39);
+  border-color: rgb(55 65 81);
+}
+
+.itemMain {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.itemLabel {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: rgb(17 24 39);
+  text-transform: capitalize;
+}
+
+:global(.dark) .itemLabel {
+  color: rgb(243 244 246);
+}
+
+.statusBadge {
+  flex-shrink: 0;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+.statusBadge.pending {
+  color: rgb(146 64 14);
+  background: rgb(254 243 199);
+}
+.statusBadge.replaying {
+  color: rgb(29 78 216);
+  background: rgb(219 234 254);
+}
+.statusBadge.failed {
+  color: rgb(185 28 28);
+  background: rgb(254 226 226);
+}
+
+:global(.dark) .statusBadge.pending {
+  color: rgb(253 230 138);
+  background: rgb(120 53 15 / 0.4);
+}
+:global(.dark) .statusBadge.replaying {
+  color: rgb(191 219 254);
+  background: rgb(30 58 138 / 0.4);
+}
+:global(.dark) .statusBadge.failed {
+  color: rgb(252 165 165);
+  background: rgb(127 29 29 / 0.4);
+}
+
+.error {
+  margin: 6px 0 0;
+  font-size: 0.75rem;
+  color: rgb(185 28 28);
+}
+
+:global(.dark) .error {
+  color: rgb(252 165 165);
+}
+
+.actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.retryBtn,
+.discardBtn {
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  cursor: pointer;
+}
+
+.retryBtn {
+  color: rgb(29 78 216);
+  background: rgb(219 234 254);
+  border-color: rgb(191 219 254);
+}
+.retryBtn:hover {
+  background: rgb(191 219 254);
+}
+
+.discardBtn {
+  color: rgb(107 114 128);
+  background: rgb(243 244 246);
+  border-color: rgb(229 231 235);
+}
+.discardBtn:hover {
+  background: rgb(229 231 235);
+}
+
+:global(.dark) .discardBtn {
+  color: rgb(156 163 175);
+  background: rgb(31 41 55);
+  border-color: rgb(55 65 81);
+}
+:global(.dark) .discardBtn:hover {
+  background: rgb(55 65 81);
+}
