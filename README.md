@@ -36,6 +36,7 @@ TrustFlow Frontend is the Next.js web application that gives users a seamless in
 - **Blockchain**: [Stellar](https://stellar.org/) + [Soroban](https://soroban.stellar.org/)
 - **Wallet**: [Freighter](https://www.freighter.app/)
 - **State Management**: React Hooks + Context API
+- **Error Tracking**: [Sentry](https://sentry.io/) (client-only, opt-in)
 
 ---
 
@@ -107,7 +108,10 @@ NEXT_PUBLIC_STELLAR_NETWORK=TESTNET
 NEXT_PUBLIC_SOROBAN_RPC_URL=https://soroban-testnet.stellar.org
 NEXT_PUBLIC_ESCROW_CONTRACT_ID=your-escrow-contract-id
 NEXT_PUBLIC_DISPUTE_CONTRACT_ID=your-dispute-contract-id
+NEXT_PUBLIC_SENTRY_DSN=your-sentry-dsn
 ```
+
+`NEXT_PUBLIC_SENTRY_DSN` is optional — see [Error Tracking](#-error-tracking-sentry) below.
 
 ### Running
 
@@ -129,6 +133,20 @@ npm start
 ```
 
 Open [http://localhost:3000](http://localhost:3000) in your browser.
+
+---
+
+## 🛰️ Error Tracking (Sentry)
+
+Client-side error tracking is wired up via [`@sentry/react`](https://www.npmjs.com/package/@sentry/react) and is **entirely opt-in and client-only** — it reports no server/edge activity, and does nothing unless `NEXT_PUBLIC_SENTRY_DSN` is set:
+
+- `shared/sentry-client.ts` — `initSentryClient()` initializes the browser SDK once (no-op without a DSN, and no-op during SSR since it's guarded on `window`), and `captureClientException()` reports an error.
+- `components/atoms/error-boundary` — the shared `ErrorBoundary` component reports any error it catches via `captureClientException`, including a React component stack.
+- `pages/_app.tsx` — calls `initSentryClient()` once at module scope and wraps the whole app in `ErrorBoundary`, so any uncaught render error anywhere in the tree is reported and replaced with a friendly fallback screen instead of a blank page.
+
+**Why `@sentry/react` instead of `@sentry/nextjs`:** the official Next.js SDK wraps `next.config.js` (`withSentryConfig`) and ships server/edge instrumentation, source-map upload, and release-tracking tooling aimed at full-stack setups. Since this issue scopes tracking to the React client only, `@sentry/react` gets the same browser error reporting without touching the build pipeline or requiring Sentry auth tokens in CI. It's also pinned to the `10.x` line, since `11.x` raised its minimum Node version past 18, which this project still supports.
+
+Sentry's default browser integrations already capture uncaught exceptions and unhandled promise rejections globally — `ErrorBoundary` only adds coverage for errors thrown during React's render phase, which `window.onerror` doesn't see.
 
 ---
 
