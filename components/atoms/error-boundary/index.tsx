@@ -1,4 +1,5 @@
 import React from 'react'
+import { captureClientException } from '../../../shared/sentry-client'
 
 interface ErrorBoundaryProps {
   children: React.ReactNode
@@ -17,6 +18,10 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
 
   static getDerivedStateFromError(): ErrorBoundaryState {
     return { hasError: true }
+  }
+
+  componentDidCatch(error: Error, errorInfo: React.ErrorInfo) {
+    captureClientException(error, { componentStack: errorInfo.componentStack })
   }
 
   render() {

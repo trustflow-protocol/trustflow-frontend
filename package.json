@@ -28,6 +28,7 @@
   "dependencies": {
     "@hookform/resolvers": "^5.4.0",
     "@radix-ui/react-dialog": "1.0.2",
+    "@sentry/react": "^10.78.0",
     "@stellar/freighter-api": "^1.5.1",
     "@stellar/stellar-sdk": "^13.3.0",
     "@tanstack/react-virtual": "^3.14.7",
