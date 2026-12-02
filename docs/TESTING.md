@@ -1,6 +1,33 @@
 # Testing Guide
 
-This document outlines the testing patterns and infrastructure used in the TrustFlow frontend. We use Jest and React Testing Library for testing React components, hooks, and API endpoints.
+This document outlines the testing patterns and infrastructure used in the TrustFlow frontend. We use Jest and React Testing Library for unit/component tests, and Cypress for end-to-end (E2E) tests.
+
+## End-to-End Tests (Cypress)
+
+E2E specs live in `cypress/e2e/**/*.cy.ts` and run against a production build of the app (`npm run build && npm start`), not the dev server.
+
+### Running locally
+
+```bash
+npm run build        # or: npm run dev, in a separate terminal
+npm run cypress:open  # interactive runner
+npm run cypress:run   # headless, CI mode
+```
+
+To build, start the server, and run the suite headlessly in one command (what CI does):
+
+```bash
+npm run e2e
+```
+
+### New dependencies
+
+- **`cypress`** (`^14.5.4`) — pinned to the 14.x line because Cypress 15+ dropped support for Node 18, which is still this project's minimum supported Node version (see `.nvmrc` and the CI matrix).
+- **`start-server-and-test`** — boots the production server, waits for `http://localhost:3000` to respond, runs Cypress, then tears the server down. Used by the `e2e` script.
+
+### Scope of the current suite
+
+The initial suite (`cypress/e2e/landing.cy.ts`) only covers the landing page loading and the "Connect Wallet" button being clickable. It does **not** attempt a real Freighter connection: `setAllowed()` from `@stellar/freighter-api` waits indefinitely for a response from the browser extension, which isn't installed in CI. The test only asserts that clicking the button transitions it into its disabled "Connecting…" state, confirming the click handler is wired up — not that a wallet actually connects. A follow-up issue should stub `window.postMessage` responses (or install a Freighter-compatible test wallet) to cover the full connection flow.
 
 ## Mocking the Freighter Wallet
 

@@ -76,6 +76,7 @@ export function ConnectButton({
         disabled={isDisabled}
         aria-busy={isAnyLoading}
         aria-disabled={isDisabled}
+        data-testid="connect-wallet-button"
       >
         {isAnyLoading ? (
           <span className={styles.spinner} aria-hidden="true" />
